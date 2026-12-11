@@ -1,0 +1,31 @@
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.graph import END, START, StateGraph
+
+from src import nodes
+from src.state import ScoutState
+
+# Pydantic models live in state, so the checkpointer has to be told they are
+# safe to deserialize; newer langgraph versions refuse unregistered types.
+SAFE_TYPES = [("src.schemas", name) for name in ("HiringRequest", "SearchPlan", "Brief")]
+
+
+def make_checkpointer() -> InMemorySaver:
+    return InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=SAFE_TYPES))
+
+
+def build_graph(checkpointer=None):
+    g = StateGraph(ScoutState)
+    g.add_node("intake", nodes.intake)
+    g.add_node("clarify", nodes.clarify)
+    g.add_node("plan_search", nodes.plan_search)
+    g.add_node("fetch", nodes.fetch)
+    g.add_node("broaden", nodes.broaden)
+
+    g.add_edge(START, "intake")
+    g.add_conditional_edges("intake", nodes.route_after_intake, ["clarify", "plan_search"])
+    g.add_edge("clarify", "intake")
+    g.add_edge("plan_search", "fetch")
+    g.add_conditional_edges("fetch", nodes.route_after_fetch, {"broaden": "broaden", "analyze": END})
+    g.add_edge("broaden", "fetch")
+    return g.compile(checkpointer=checkpointer or make_checkpointer())

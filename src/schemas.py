@@ -24,6 +24,9 @@ class Intake(BaseModel):
     is_clear: bool
     questions: list[str] = Field(default_factory=list, max_length=3)
     reason: str = Field(description="One sentence on why the request is or is not clear.")
+    assumptions: list[str] = Field(
+        default_factory=list, description="Readings you chose where the request or an answer was vague."
+    )
 
 
 class SearchPlan(BaseModel):
@@ -32,6 +35,11 @@ class SearchPlan(BaseModel):
     where: str = Field(description="Location string for Adzuna; empty string searches the whole country.")
     max_days_old: int = Field(30, ge=1, le=90)
     target_postings: int = Field(100, ge=20, le=400)
+
+
+class Broadening(BaseModel):
+    plan: SearchPlan
+    change: str = Field(description="One sentence describing what was widened.")
 
 
 class PostingExtraction(BaseModel):
