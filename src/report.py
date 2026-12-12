@@ -22,7 +22,7 @@ def to_markdown(brief: Brief) -> str:
         "\n".join([
             f"- Job title: {rec.job_title}",
             f"- Salary band: {rec.salary_band or 'not enough disclosed salaries to recommend a band'}",
-            f"- Lead skills: {', '.join(rec.lead_skills)}",
+            f"- Lead skills: {', '.join(rec.lead_skills) or 'none found in the posting snippets'}",
         ]),
     ]
     if data.get("skills"):

@@ -196,8 +196,8 @@ def build_facts(stats: dict, fetch_log: list[dict], role: str, location: str) ->
     add("volume", f"{n} relevant postings for {role} in {location} after deduplication and relevance filtering "
         f"({stats['distinct_employers']} distinct employers).", n)
 
-    if fetch_log:
-        best = max(fetch_log, key=lambda r: r["available"])
+    best = max(fetch_log, key=lambda r: r["available"], default=None)
+    if best and best["available"]:
         # Adzuna's count is a keyword match over full ads, so it overstates the
         # true number of matching roles; never rated above medium.
         add("market_size", f"Adzuna reports {best['available']} ads matching the keyword '{best['what']}' "

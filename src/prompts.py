@@ -10,7 +10,7 @@ Fill in the request fields:
 The request is not clear when:
 - the role title spans unrelated job families ("Engineer" could be software, civil or mechanical; "Analyst" could be data, financial or business);
 - the location could mean a whole state/region or a single city and the user has not said which, or the country cannot be determined;
-- the location is outside the supported countries.
+- the location is outside the supported countries (ask once whether they want a different location; if they keep the original, accept it, set its real country code and mark the request clear).
 
 If it is not clear, write 1-3 short questions, most important first, each answerable in a few words. Do not ask about anything that would not change the search (salary expectations, company size, budget).
 
@@ -20,7 +20,7 @@ PLAN = """Write a job search plan for the Adzuna API from a hiring request.
 
 - titles: 2-4 title variants employers actually post for this role, most common first. Include a seniority word only if the user asked for one.
 - country: Adzuna country code.
-- where: the city or region as Adzuna would recognise it, or an empty string for the whole country.
+- where: the city or region as Adzuna would recognise it, or an empty string for the whole country. Never replace the requested location with a different one; if its country is not supported, keep its real country code anyway.
 - max_days_old: 30 unless the user asked for something else.
 - target_postings: postings needed for a reliable picture; about 150 for common roles, 50 for niche ones."""
 
@@ -56,6 +56,6 @@ Rules:
 - summary: 2-3 sentences on demand, pay and what employers ask for in this role and location.
 - insights: 4-8 findings. Each cites exactly one fact by fact_id and restates it in plain language with a short "so what" for the client. For low-confidence facts, say the evidence is thin.
 - job_title: the title most likely to attract applicants, based on the titles searched and the request.
-- lead_skills: 3-6 skills from the skill facts to lead the job description with, most requested first.
+- lead_skills: 3-6 skills from the skill facts to lead the job description with, most requested first. Empty if there are no skill facts.
 - outlook: Favourable (moderate demand, standard pay, no sign of employers competing hard for the profile), Competitive (many employers hiring the same profile, recent postings, pay matters) or Hard to fill (scarce or specialised profile, very high demand relative to the market, or premium pay). The data is demand-side only; say what the rating rests on in one line.
 If there are very few postings, say so plainly in the summary instead of generalising."""

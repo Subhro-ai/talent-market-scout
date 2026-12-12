@@ -58,9 +58,16 @@ class InsightDraft(BaseModel):
     text: str
 
 
-class Outlook(BaseModel):
+class OutlookDraft(BaseModel):
     rating: Literal["Favourable", "Competitive", "Hard to fill"]
     reason: str = Field(description="One line.")
+
+
+class Outlook(BaseModel):
+    # "Insufficient data" is set only by code when no postings were found; the
+    # model can only choose among the three real ratings.
+    rating: Literal["Favourable", "Competitive", "Hard to fill", "Insufficient data"]
+    reason: str
 
 
 class BriefDraft(BaseModel):
@@ -69,8 +76,8 @@ class BriefDraft(BaseModel):
     summary: str = Field(description="2-3 sentences.")
     insights: list[InsightDraft] = Field(min_length=1, max_length=8)
     job_title: str
-    lead_skills: list[str] = Field(min_length=1, max_length=6)
-    outlook: Outlook
+    lead_skills: list[str] = Field(max_length=6)
+    outlook: OutlookDraft
 
 
 class Insight(BaseModel):

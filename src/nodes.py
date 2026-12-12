@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from typing import TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
+from langgraph.store.base import BaseStore
 from langgraph.types import Send, interrupt
 from pydantic import ValidationError
 
@@ -13,11 +15,11 @@ from src.analysis import build_facts, compute_stats, title_matches
 from src.llm import LLM_ERRORS, structured, with_tools
 from src.report import to_markdown
 from src.schemas import (
-    QA, BatchExtraction, Brief, BriefDraft, Broadening, HiringRequest, Insight, Intake,
-    Recommendations, RunNotes, SearchPlan,
+    QA, BatchExtraction, Brief, BriefDraft, Broadening, HiringRequest, Insight, InsightDraft, Intake,
+    Outlook, Recommendations, RunNotes, SearchPlan,
 )
 from src.state import ScoutState
-from src.tools import dedupe_postings, search_jobs
+from src.tools import ADZUNA_COUNTRIES, dedupe_postings, search_jobs
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +28,9 @@ MIN_POSTINGS = 30
 MAX_FETCHES = 3
 MAX_TOOL_CALLS = 8
 BATCH_SIZE = 50
+# Beyond this many postings the extra batches cost LLM calls without moving the
+# medians or skill ranking much; the most recent postings are kept.
+MAX_ANALYSE = 300
 
 
 def _request_text(state: ScoutState) -> str:
@@ -35,14 +40,25 @@ def _request_text(state: ScoutState) -> str:
     return "\n".join(lines)
 
 
-def intake(state: ScoutState) -> dict:
+def intake(state: ScoutState, config: RunnableConfig, *, store: BaseStore) -> dict:
     """Normalise the request and decide whether to ask the user anything."""
+    namespace = ("prefs", config["configurable"].get("user_id", "default"))
+    request = state["request"]
+    assumptions = []
+    if request.currency:
+        store.put(namespace, "currency", {"value": request.currency.upper()})
+    elif saved := store.get(namespace, "currency"):
+        request = request.model_copy(update={"currency": saved.value["value"]})
+        state = {**state, "request": request}
+        if not state.get("clarify_rounds"):
+            assumptions.append(f"Currency {request.currency} taken from your saved preference.")
+
     result: Intake = structured(Intake).invoke(
         [SystemMessage(prompts.INTAKE), HumanMessage(_request_text(state))]
     )
     rounds = state.get("clarify_rounds", 0)
     questions = [] if result.is_clear else result.questions[:3]
-    assumptions = list(result.assumptions)
+    assumptions += result.assumptions
     if questions and rounds >= MAX_CLARIFY_ROUNDS:
         assumptions.append(
             f"Request was still ambiguous after {rounds} rounds of questions; searched with the best reading: "
@@ -70,11 +86,20 @@ def clarify(state: ScoutState) -> dict:
 
 
 def plan_search(state: ScoutState) -> dict:
+    req = state["request"]
     plan: SearchPlan = structured(SearchPlan).invoke(
         [SystemMessage(prompts.PLAN), HumanMessage(_request_text(state))]
     )
+    notes = []
+    # The planner has been seen swapping an unsupported city for a supported one
+    # (Dhaka -> London). Searching somewhere else is worse than reporting no data.
+    if req.country and plan.country.lower() != req.country.lower():
+        notes.append(f"Planner proposed {plan.where or plan.country}; kept the requested location {req.location}.")
+        plan = plan.model_copy(update={"country": req.country.lower(), "where": req.location})
+    if plan.country.lower() not in ADZUNA_COUNTRIES:
+        notes.append(f"Adzuna has no listings for country '{plan.country}', so no postings could be fetched.")
     log.info("plan: %s", plan.model_dump())
-    return {"plan": plan}
+    return {"plan": plan, "assumptions": notes}
 
 
 def review_plan(state: ScoutState) -> dict:
@@ -144,13 +169,22 @@ def fetch(state: ScoutState) -> dict:
     pool = dedupe_postings(state.get("postings", []) + found)
     titles = list(plan.titles) + [state["request"].role]
     relevant = [p for p in pool if title_matches(p["title"], titles)]
+    assumptions = []
+    if len(relevant) > MAX_ANALYSE:
+        relevant.sort(key=lambda p: p["created"], reverse=True)
+        assumptions.append(f"{len(relevant)} matching postings found; analysed the {MAX_ANALYSE} most recent.")
+        relevant = relevant[:MAX_ANALYSE]
     log.info("fetch %d: %d raw, %d after dedupe, %d with matching titles", attempt, len(found), len(pool), len(relevant))
-    return {"postings": relevant, "fetch_attempts": attempt, "errors": errors, "fetch_log": rows}
+    return {
+        "postings": relevant, "fetch_attempts": attempt, "errors": errors,
+        "fetch_log": rows, "assumptions": assumptions,
+    }
 
 
 def route_after_fetch(state: ScoutState) -> str | list[Send]:
     postings = state.get("postings", [])
-    if len(postings) < MIN_POSTINGS and state["fetch_attempts"] < MAX_FETCHES:
+    covered = state["plan"].country.lower() in ADZUNA_COUNTRIES
+    if covered and len(postings) < MIN_POSTINGS and state["fetch_attempts"] < MAX_FETCHES:
         return "broaden"
     if not postings:
         return "merge"
@@ -176,7 +210,7 @@ def broaden(state: ScoutState) -> dict:
     log.info("broaden: %s", result.change)
     return {
         "plan": result.plan,
-        "assumptions": [f"Only {found} relevant postings on attempt {state['fetch_attempts']}; {result.change}"],
+        "assumptions": [f"Only {found} matching postings on attempt {state['fetch_attempts']}, so the search was widened: {result.change}"],
     }
 
 
@@ -215,11 +249,35 @@ def merge(state: ScoutState) -> dict:
     country = (plan.country if plan else req.country or "").lower()
     stats = compute_stats(state.get("postings", []), state.get("extractions", []), country, req.currency)
     log.info("merge: %d postings analysed, %d with salary", stats["postings_analysed"], stats["salary"]["disclosed"])
-    return {"stats": stats}
+    notes = []
+    if stats["postings_analysed"] < MIN_POSTINGS:
+        notes.append(
+            f"Search stopped after {state.get('fetch_attempts', 0)} attempt(s) with {stats['postings_analysed']} relevant "
+            f"postings, below the {MIN_POSTINGS} targeted; findings are directional."
+        )
+    return {"stats": stats, "assumptions": notes}
 
 
 def _numbers(text: str) -> set[str]:
     return {n.replace(",", "") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+
+
+def _draft_brief(state: ScoutState, facts: list[dict]) -> BriefDraft:
+    allowed = set().union(*(_numbers(f["statement"]) for f in facts))
+    prompt = [
+        SystemMessage(prompts.BRIEF),
+        HumanMessage(f"{_request_text(state)}\n\nFacts:\n{json.dumps(facts, indent=1)}"),
+    ]
+    draft: BriefDraft = structured(BriefDraft).invoke(prompt)
+    stray = _numbers(draft.summary) - allowed
+    if stray:
+        # One corrective round: the model sometimes derives its own percentages.
+        log.warning("summary used numbers not in facts: %s", stray)
+        prompt.append(HumanMessage(
+            f"Your summary used numbers that are not in the facts: {sorted(stray)}. Rewrite it using only fact numbers."
+        ))
+        draft = structured(BriefDraft).invoke(prompt)
+    return draft
 
 
 def _salary_band(stats: dict) -> str | None:
@@ -233,23 +291,27 @@ def _salary_band(stats: dict) -> str | None:
 def write_brief(state: ScoutState) -> dict:
     """Have the model write the brief from computed facts, then attach numbers and run notes in code."""
     req, stats, plan = state["request"], state["stats"], state.get("plan")
-    facts = build_facts(stats, state.get("fetch_log", []), req.role, req.location)
+    searched = (plan.where or "the whole country") if plan else req.location
+    facts = build_facts(stats, state.get("fetch_log", []), req.role, searched)
     by_id = {f["id"]: f for f in facts}
-    allowed = set().union(*(_numbers(f["statement"]) for f in facts))
-    prompt = [
-        SystemMessage(prompts.BRIEF),
-        HumanMessage(f"{_request_text(state)}\n\nFacts:\n{json.dumps(facts, indent=1)}"),
-    ]
-    draft: BriefDraft = structured(BriefDraft).invoke(prompt)
-    stray = _numbers(draft.summary) - allowed
-    if stray:
-        # One corrective round: the model sometimes derives its own percentages.
-        log.warning("summary used numbers not in facts: %s", stray)
-        prompt.append(HumanMessage(f"Your summary used numbers that are not in the facts: {sorted(stray)}. Rewrite it using only fact numbers."))
-        draft = structured(BriefDraft).invoke(prompt)
+
+    if stats["postings_analysed"] == 0:
+        # With no postings any rating or insight would be invented, so the model is skipped.
+        errors = state.get("errors", [])
+        cause = f" The jobs API reported: {errors[0]}." if errors else ""
+        summary = (
+            f"No relevant postings were found for {req.role} in {searched}.{cause} "
+            "There is no evidence to describe demand, pay or skills for this search."
+        )
+        drafts, job_title, picked = [InsightDraft(fact_id="volume", text=by_id["volume"]["statement"])], req.role, []
+        outlook = Outlook(rating="Insufficient data", reason="No postings were found, so demand cannot be judged.")
+    else:
+        draft = _draft_brief(state, facts)
+        summary, drafts, job_title, picked = draft.summary, draft.insights, draft.job_title, draft.lead_skills
+        outlook = Outlook(**draft.outlook.model_dump())
 
     insights = []
-    for d in draft.insights:
+    for d in drafts:
         fact = by_id.get(d.fact_id)
         if not fact:
             continue
@@ -257,7 +319,7 @@ def write_brief(state: ScoutState) -> dict:
         insights.append(Insight(text=text, confidence=fact["confidence"], postings=fact["postings"], fact_id=fact["id"]))
 
     known_skills = {s["skill"].lower(): s["skill"] for s in stats["skills"]}
-    lead = [known_skills[s.lower()] for s in draft.lead_skills if s.lower() in known_skills]
+    lead = [known_skills[s.lower()] for s in picked if s.lower() in known_skills]
     lead = lead or [s["skill"] for s in stats["skills"][:5]]
 
     assumptions = list(state.get("assumptions", []))
@@ -273,10 +335,10 @@ def write_brief(state: ScoutState) -> dict:
         role=req.role,
         location=req.location,
         generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        summary=draft.summary,
+        summary=summary,
         insights=insights,
-        recommendations=Recommendations(job_title=draft.job_title, salary_band=_salary_band(stats), lead_skills=lead),
-        outlook=draft.outlook,
+        recommendations=Recommendations(job_title=job_title, salary_band=_salary_band(stats), lead_skills=lead),
+        outlook=outlook,
         run_notes=RunNotes(
             questions=[QA(**qa) for qa in state.get("qa", [])],
             search_titles=plan.titles if plan else [],

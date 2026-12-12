@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from langgraph.types import Command
 
 from src.graph import build_graph
+from src.llm import LLM_ERRORS
 from src.schemas import HiringRequest
 
 
@@ -66,6 +67,7 @@ def main() -> None:
     parser.add_argument("--work-mode", choices=["remote", "hybrid", "onsite"])
     parser.add_argument("--currency")
     parser.add_argument("--yes", action="store_true", help="approve the search plan without asking")
+    parser.add_argument("--user", default="default", help="user id for remembered preferences")
     parser.add_argument("--save", type=Path, help="directory for brief.json, brief.md, transcript.md, postings.json")
     args = parser.parse_args()
 
@@ -80,16 +82,19 @@ def main() -> None:
     )
     transcript = [f"Request: {request.model_dump_json(exclude_none=True)}"]
     graph = build_graph()
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    config = {"configurable": {"thread_id": str(uuid.uuid4()), "user_id": args.user}}
 
-    state = graph.invoke({"request": request}, config)
-    while "__interrupt__" in state:
-        payload = state["__interrupt__"][0].value
-        if payload["kind"] == "questions":
-            resume = ask_questions(payload["questions"], transcript)
-        else:
-            resume = review_plan(payload["plan"], args.yes, transcript)
-        state = graph.invoke(Command(resume=resume), config)
+    try:
+        state = graph.invoke({"request": request}, config)
+        while "__interrupt__" in state:
+            payload = state["__interrupt__"][0].value
+            if payload["kind"] == "questions":
+                resume = ask_questions(payload["questions"], transcript)
+            else:
+                resume = review_plan(payload["plan"], args.yes, transcript)
+            state = graph.invoke(Command(resume=resume), config)
+    except LLM_ERRORS as e:
+        raise SystemExit(f"Model call failed after retries and fallback: {type(e).__name__}: {e}") from e
 
     print("\n" + state["markdown"])
     if args.save:

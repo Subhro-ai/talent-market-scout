@@ -1,6 +1,9 @@
+import sqlite3
+
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
+from langgraph.store.sqlite import SqliteStore
 
 from src import nodes
 from src.state import ScoutState
@@ -14,7 +17,14 @@ def make_checkpointer() -> InMemorySaver:
     return InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=SAFE_TYPES))
 
 
-def build_graph(checkpointer=None):
+def make_store(path: str = ".scout_store.db") -> SqliteStore:
+    """Long-term memory across runs (currently the user's preferred currency)."""
+    store = SqliteStore(sqlite3.connect(path, check_same_thread=False, isolation_level=None))
+    store.setup()
+    return store
+
+
+def build_graph(checkpointer=None, store=None):
     g = StateGraph(ScoutState)
     g.add_node("intake", nodes.intake)
     g.add_node("clarify", nodes.clarify)
@@ -36,4 +46,4 @@ def build_graph(checkpointer=None):
     g.add_edge("analyze_batch", "merge")
     g.add_edge("merge", "write_brief")
     g.add_edge("write_brief", END)
-    return g.compile(checkpointer=checkpointer or make_checkpointer())
+    return g.compile(checkpointer=checkpointer or make_checkpointer(), store=store or make_store())
