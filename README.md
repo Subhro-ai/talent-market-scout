@@ -22,6 +22,7 @@ Fill in `.env`:
 | `GOOGLE_API_KEY` | https://aistudio.google.com/apikey |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | https://developer.adzuna.com/signup (free) |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | optional, default `gemini-2.5-flash` and `gemini-3.5-flash-lite` |
+| `GEMINI_RPM` | optional, model requests per minute for the whole process, default 10 (free tier allows about 15 per model) |
 
 ## Running it
 
@@ -121,7 +122,7 @@ The model chooses the hiring outlook (Favourable, Competitive, Hard to fill) fro
 - **Title filter blind spots.** The filter needs every word of a search variant in the posting title. That drops some relevant ads with unusual titles and keeps some adjacent ones. The LLM relevance check catches only part of it.
 - **Run-to-run variation.** The title variants are chosen by the model, so two runs of the same request can search slightly different titles. The plan approval step exists partly for this.
 - **Messy employer names.** Adzuna returns company names as posted, so staffing agencies appear as employers and the same company can show up under two spellings.
-- **Rate limits.** Gemini's free tier allows about 20 requests per day per model for some models, and a full run makes 5 to 10 calls. Parallel batches can hit per-minute limits. The retry and fallback model usually absorb this, but a heavy day of testing will exhaust the quota.
+- **Rate limits.** Gemini's free tier caps requests per minute (about 15 per model) and per day (as low as 20 for some models). A full run makes 5 to 15 calls. A shared limiter (`GEMINI_RPM`, default 10) paces calls so the parallel batches do not burst past the per-minute cap, at the cost of slower runs on big searches. The daily cap still runs out after a heavy day of testing; switch `GEMINI_MODEL` to another model when it does.
 - **In-memory checkpoints.** A paused run does not survive a server restart. A SQLite checkpointer would fix that.
 
 ## Layout

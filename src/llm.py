@@ -1,7 +1,9 @@
 import os
+from functools import cache
 
 from google.genai.errors import APIError
 from langchain_core.exceptions import OutputParserException
+from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
@@ -9,6 +11,19 @@ from pydantic import ValidationError
 
 # What a model call can raise once retries and the fallback are exhausted.
 LLM_ERRORS = (ChatGoogleGenerativeAIError, APIError, OutputParserException, ValidationError, ValueError)
+
+
+@cache
+def _limiter() -> InMemoryRateLimiter:
+    # Free-tier Gemini allows about 15 requests per minute per model, and the parallel
+    # extraction batches would otherwise burst past it. One limiter shared by every
+    # model object keeps the process under the cap, fallback calls included. Built on
+    # first use so GEMINI_RPM is read after .env is loaded.
+    return InMemoryRateLimiter(
+        requests_per_second=int(os.getenv("GEMINI_RPM", "10")) / 60,
+        check_every_n_seconds=0.2,
+        max_bucket_size=2,
+    )
 
 
 def chat(fallback: bool = False) -> ChatGoogleGenerativeAI:
@@ -19,7 +34,7 @@ def chat(fallback: bool = False) -> ChatGoogleGenerativeAI:
         if fallback
         else os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     )
-    return ChatGoogleGenerativeAI(model=name, timeout=90, max_retries=2)
+    return ChatGoogleGenerativeAI(model=name, timeout=90, max_retries=2, rate_limiter=_limiter())
 
 
 def with_tools(tools: list) -> Runnable:
