@@ -1,0 +1,208 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "generated_at": "2026-12-12 12:59 UTC",
+  "summary": "There are 61 relevant postings for Data Analyst in Bangalore from 54 distinct employers, showing steady demand in the region. Only 6 postings state a salary, with a median advertised salary of INR 1,275,000 per year. Employers frequently seek analytical skills like SQL alongside a range of senior experience levels.",
+  "insights": [
+    {
+      "text": "There are 61 relevant postings for Data Analyst in Bangalore after deduplication and relevance filtering, involving 54 distinct employers. This indicates a solid base of hiring options for candidates.",
+      "confidence": "high",
+      "postings": 61,
+      "fact_id": "volume"
+    },
+    {
+      "text": "39 of 61 postings were posted in the last 14 days, with a median posting age of 9 days. This fresh activity shows that employers are actively sourcing right now.",
+      "confidence": "high",
+      "postings": 61,
+      "fact_id": "recency"
+    },
+    {
+      "text": "The median advertised salary is INR 1,275,000 per year, with the middle 50% falling between INR 1,100,000 and 1,562,500 based on 6 postings. Note that the evidence is thin since this is drawn from low-confidence data.",
+      "confidence": "low",
+      "postings": 6,
+      "fact_id": "salary"
+    },
+    {
+      "text": "Only 6 of 61 postings state a salary, representing 10% of the total. This means you will need to rely on direct negotiations rather than advertised rates.",
+      "confidence": "high",
+      "postings": 61,
+      "fact_id": "pay_disclosure"
+    },
+    {
+      "text": "SQL is named in 5 of 10 postings that list skills, making it a critical capability to screen for. The evidence is thin due to medium confidence.",
+      "confidence": "medium",
+      "postings": 5,
+      "fact_id": "skill_1"
+    },
+    {
+      "text": "Seniority where stated includes 23 senior roles, 4 lead roles, and 3 mid roles, with 31 unclear. This points to a market leaning toward experienced professionals.",
+      "confidence": "high",
+      "postings": 30,
+      "fact_id": "seniority"
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "salary_band": "INR 1,100,000 to 1,562,500 per year (middle 50% of 6 stated salaries)",
+    "lead_skills": [
+      "SQL",
+      "Power BI",
+      "Python",
+      "Power Query",
+      "DAX",
+      "PySpark"
+    ]
+  },
+  "outlook": {
+    "rating": "Competitive",
+    "reason": "Recent posting activity and multiple employers hiring make it a market where speed and relevant tech stacks matter."
+  },
+  "run_notes": {
+    "questions": [],
+    "search_titles": [
+      "Data Analyst",
+      "Data Analytics Specialist",
+      "Junior Data Analyst"
+    ],
+    "search_location": "Bangalore (in)",
+    "fetch_attempts": 1,
+    "postings_fetched": 70,
+    "postings_analysed": 61,
+    "errors": [],
+    "assumptions": [
+      "Salaries are in INR as posted on Adzuna (no FX conversion); Adzuna-estimated salaries are excluded; hourly figures are annualised at 2080 hours, monthly at 12 months.",
+      "Hiring outlook rests on demand-side signals only; Adzuna has no candidate supply data."
+    ]
+  },
+  "market_data": {
+    "postings_analysed": 61,
+    "postings_dropped_irrelevant": 9,
+    "postings_with_skills": 10,
+    "distinct_employers": 54,
+    "top_employers": [
+      {
+        "employer": "Eurofins GSC IT DC",
+        "postings": 3
+      },
+      {
+        "employer": "Smiths Detection",
+        "postings": 2
+      },
+      {
+        "employer": "Euromonitor",
+        "postings": 2
+      },
+      {
+        "employer": "HyrHub",
+        "postings": 2
+      },
+      {
+        "employer": "JPMorganChase",
+        "postings": 2
+      },
+      {
+        "employer": "BlackRock",
+        "postings": 2
+      },
+      {
+        "employer": "India’s first online school",
+        "postings": 1
+      },
+      {
+        "employer": "ascendion",
+        "postings": 1
+      }
+    ],
+    "recency": {
+      "last_7_days": 23,
+      "8_to_14_days": 16,
+      "15_to_30_days": 22,
+      "older": 0,
+      "median_age_days": 9
+    },
+    "salary": {
+      "currency": "INR",
+      "period": "annual",
+      "disclosed": 6,
+      "disclosure_rate": 0.1,
+      "converted_from": {
+        "annual": 6
+      },
+      "annual": {
+        "p25": 1100000,
+        "median": 1275000,
+        "p75": 1562500,
+        "min": 600000,
+        "max": 1950000
+      }
+    },
+    "skills": [
+      {
+        "skill": "SQL",
+        "postings": 5
+      },
+      {
+        "skill": "Power BI",
+        "postings": 2
+      },
+      {
+        "skill": "Python",
+        "postings": 2
+      },
+      {
+        "skill": "Power Query",
+        "postings": 1
+      },
+      {
+        "skill": "DAX",
+        "postings": 1
+      },
+      {
+        "skill": "PySpark",
+        "postings": 1
+      },
+      {
+        "skill": "SAS",
+        "postings": 1
+      },
+      {
+        "skill": "PL/SQL",
+        "postings": 1
+      },
+      {
+        "skill": "SAP",
+        "postings": 1
+      },
+      {
+        "skill": "Databricks",
+        "postings": 1
+      },
+      {
+        "skill": "Power Platform",
+        "postings": 1
+      },
+      {
+        "skill": "Azure",
+        "postings": 1
+      },
+      {
+        "skill": "ELT",
+        "postings": 1
+      },
+      {
+        "skill": "ETL",
+        "postings": 1
+      },
+      {
+        "skill": "Salesforce",
+        "postings": 1
+      }
+    ],
+    "seniority": {
+      "unknown": 31,
+      "senior": 23,
+      "lead": 4,
+      "mid": 3
+    }
+  }
+}

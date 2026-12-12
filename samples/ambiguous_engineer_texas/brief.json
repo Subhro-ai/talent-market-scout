@@ -1,0 +1,228 @@
+{
+  "role": "Software Engineer",
+  "location": "Austin",
+  "generated_at": "2026-12-12 13:00 UTC",
+  "summary": "The Austin market for Software Engineer roles features 241 relevant postings across 121 distinct employers. Advertised salaries show a median of USD 168,500 per year, and employers are actively hiring with 151 postings added in the last 14 days. Demand is led by top companies like Oracle, Elastic, and Amazon with a heavy emphasis on senior-level experience.",
+  "insights": [
+    {
+      "text": "There are 241 relevant postings for Software Engineer across 121 distinct employers, indicating a solid pool of active opportunities.",
+      "confidence": "high",
+      "postings": 241,
+      "fact_id": "volume"
+    },
+    {
+      "text": "151 of 241 postings were published in the last 14 days, meaning the market is moving quickly and requires prompt engagement.",
+      "confidence": "high",
+      "postings": 241,
+      "fact_id": "recency"
+    },
+    {
+      "text": "The median advertised salary is USD 168,500 per year, giving you a clear benchmark for competitive compensation.",
+      "confidence": "high",
+      "postings": 56,
+      "fact_id": "salary"
+    },
+    {
+      "text": "Top hiring employers include Oracle, Elastic, and Amazon, showing that major enterprise tech players are driving local demand.",
+      "confidence": "high",
+      "postings": 59,
+      "fact_id": "employers"
+    },
+    {
+      "text": "Seniority where stated: senior 103, junior 14, lead 13, mid 12, intern 4 (unclear in 45).",
+      "confidence": "high",
+      "postings": 146,
+      "fact_id": "seniority"
+    },
+    {
+      "text": "Linux is named in 7 of 40 postings that list skills, making it a valuable capability to highlight. Note that this evidence is of medium confidence.",
+      "confidence": "medium",
+      "postings": 7,
+      "fact_id": "skill_1"
+    },
+    {
+      "text": "Android is named in 4 of 40 postings that list skills. Note that the evidence is thin for this low-confidence finding.",
+      "confidence": "low",
+      "postings": 4,
+      "fact_id": "skill_3"
+    }
+  ],
+  "recommendations": {
+    "job_title": "Software Engineer",
+    "salary_band": "USD 143,219 to 177,500 per year (middle 50% of 56 stated salaries)",
+    "lead_skills": [
+      "Linux",
+      "Java",
+      "Android",
+      "Python",
+      ".NET",
+      "C#"
+    ]
+  },
+  "outlook": {
+    "rating": "Competitive",
+    "reason": "Many active employers hiring concurrently with high recent posting volume and significant senior-level demand."
+  },
+  "run_notes": {
+    "questions": [
+      {
+        "question": "What specific type of engineering role are you looking for, such as software, civil, or mechanical?",
+        "answer": "Software engineer"
+      },
+      {
+        "question": "Do you want to search across the entire state of Texas or a specific city?",
+        "answer": "Austin"
+      }
+    ],
+    "search_titles": [
+      "Software Engineer",
+      "Software Developer",
+      "Software Programmer"
+    ],
+    "search_location": "Austin (us)",
+    "fetch_attempts": 1,
+    "postings_fetched": 248,
+    "postings_analysed": 241,
+    "errors": [
+      "skill extraction failed for a batch of 50 postings: GoogleAPIError"
+    ],
+    "assumptions": [
+      "Assumed Texas refers specifically to Austin as the target city.",
+      "Salaries are in USD as posted on Adzuna (no FX conversion); Adzuna-estimated salaries are excluded; hourly figures are annualised at 2080 hours, monthly at 12 months.",
+      "Hiring outlook rests on demand-side signals only; Adzuna has no candidate supply data."
+    ]
+  },
+  "market_data": {
+    "postings_analysed": 241,
+    "postings_dropped_irrelevant": 7,
+    "postings_with_skills": 40,
+    "distinct_employers": 121,
+    "top_employers": [
+      {
+        "employer": "Oracle",
+        "postings": 19
+      },
+      {
+        "employer": "Elastic",
+        "postings": 12
+      },
+      {
+        "employer": "Amazon",
+        "postings": 10
+      },
+      {
+        "employer": "Oracle Corporation",
+        "postings": 9
+      },
+      {
+        "employer": "Emerson",
+        "postings": 9
+      },
+      {
+        "employer": "Charles Schwab",
+        "postings": 8
+      },
+      {
+        "employer": "Visa",
+        "postings": 6
+      },
+      {
+        "employer": "IBM",
+        "postings": 5
+      }
+    ],
+    "recency": {
+      "last_7_days": 116,
+      "8_to_14_days": 35,
+      "15_to_30_days": 90,
+      "older": 0,
+      "median_age_days": 8
+    },
+    "salary": {
+      "currency": "USD",
+      "period": "annual",
+      "disclosed": 56,
+      "disclosure_rate": 0.23,
+      "converted_from": {
+        "annual": 56
+      },
+      "annual": {
+        "p25": 143219,
+        "median": 168500,
+        "p75": 177500,
+        "min": 90000,
+        "max": 520000
+      }
+    },
+    "skills": [
+      {
+        "skill": "Linux",
+        "postings": 7
+      },
+      {
+        "skill": "Java",
+        "postings": 6
+      },
+      {
+        "skill": "Android",
+        "postings": 4
+      },
+      {
+        "skill": "Python",
+        "postings": 4
+      },
+      {
+        "skill": ".NET",
+        "postings": 4
+      },
+      {
+        "skill": "C#",
+        "postings": 4
+      },
+      {
+        "skill": "C++",
+        "postings": 3
+      },
+      {
+        "skill": "TypeScript",
+        "postings": 3
+      },
+      {
+        "skill": "SQL",
+        "postings": 3
+      },
+      {
+        "skill": "C/C++",
+        "postings": 3
+      },
+      {
+        "skill": "React",
+        "postings": 2
+      },
+      {
+        "skill": "Angular",
+        "postings": 2
+      },
+      {
+        "skill": "Salesforce",
+        "postings": 2
+      },
+      {
+        "skill": "Lean",
+        "postings": 2
+      },
+      {
+        "skill": "APIs",
+        "postings": 2
+      }
+    ],
+    "seniority": {
+      "senior": 103,
+      "unknown": 45,
+      "junior": 14,
+      "lead": 13,
+      "mid": 12,
+      "intern": 4
+    }
+  }
+}
