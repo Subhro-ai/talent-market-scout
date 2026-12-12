@@ -53,7 +53,11 @@ def save(out_dir: Path, state: dict, transcript: list[str]) -> None:
     (out_dir / "brief.md").write_text(state["markdown"], encoding="utf-8")
     (out_dir / "transcript.md").write_text("# Run transcript\n\n" + "\n\n".join(transcript) + "\n", encoding="utf-8")
     keep = ("id", "title", "company", "location", "created", "salary_min", "salary_max", "salary_predicted", "url")
-    postings = [{k: p[k] for k in keep} for p in state.get("postings", [])]
+    extracted = {e["id"]: e for e in state.get("extractions", [])}
+    postings = [
+        {**{k: p[k] for k in keep}, **{k: extracted.get(p["id"], {}).get(k) for k in ("relevant", "skills", "seniority")}}
+        for p in state.get("postings", [])
+    ]
     (out_dir / "postings.json").write_text(json.dumps(postings, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nSaved to {out_dir}")
 

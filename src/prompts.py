@@ -18,7 +18,7 @@ If earlier questions and answers are included, apply them to the fields. If an a
 
 PLAN = """Write a job search plan for the Adzuna API from a hiring request.
 
-- titles: 2-4 title variants employers actually post for this role, most common first. Include a seniority word only if the user asked for one.
+- titles: 2-4 title variants employers actually post for this same job, most common first. Variants must describe the same work, not an adjacent role (for "Data Analyst", not "Business Analyst" or "Data Scientist"). Include a seniority word only if the user asked for one.
 - country: Adzuna country code.
 - where: the city or region as Adzuna would recognise it, or an empty string for the whole country. Never replace the requested location with a different one; if its country is not supported, keep its real country code anyway.
 - max_days_old: 30 unless the user asked for something else.

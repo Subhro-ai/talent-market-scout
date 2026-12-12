@@ -54,7 +54,8 @@ def _slim(job: dict, query: str) -> dict:
         # "1" means Adzuna estimated the salary itself; it was not in the ad.
         "salary_predicted": str(job.get("salary_is_predicted", "0")) == "1",
         "contract_time": job.get("contract_time"),
-        "url": job.get("redirect_url", ""),
+        # redirect_url carries our app_id as utm_source; keep only the path.
+        "url": job.get("redirect_url", "").split("?")[0],
         "query": query,
     }
 
