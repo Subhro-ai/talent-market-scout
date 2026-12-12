@@ -28,10 +28,10 @@ def review_plan(plan: dict, auto: bool, transcript: list[str]) -> dict:
     transcript.append("Search plan proposed:\n" + json.dumps(plan, indent=2))
     if auto:
         transcript.append("Plan approved (--yes).")
-        return {}
+        return {"edits": {}}
     if input("Approve? [Y/n] ").strip().lower() in ("", "y", "yes"):
         transcript.append("Plan approved.")
-        return {}
+        return {"edits": {}}
     edits = {}
     titles = input("  titles, comma separated (enter to keep): ").strip()
     if titles:
@@ -43,7 +43,7 @@ def review_plan(plan: dict, auto: bool, transcript: list[str]) -> dict:
     if days.isdigit():
         edits["max_days_old"] = int(days)
     transcript.append(f"Plan edited: {edits}")
-    return edits
+    return {"edits": edits}
 
 
 def save(out_dir: Path, state: dict, transcript: list[str]) -> None:

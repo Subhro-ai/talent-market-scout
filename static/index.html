@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talent Market Scout</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Talent Market Scout</h1>
+      <p class="muted">Market brief for a role and location, built from live Adzuna postings.</p>
+    </header>
+
+    <form id="request-form">
+      <div class="row">
+        <label>Role <input name="role" required placeholder="Data Analyst"></label>
+        <label>Location <input name="location" required placeholder="Bangalore"></label>
+      </div>
+      <div class="row">
+        <label>Seniority <input name="seniority" placeholder="optional"></label>
+        <label>Work mode
+          <select name="work_mode">
+            <option value="">any</option>
+            <option>remote</option>
+            <option>hybrid</option>
+            <option>onsite</option>
+          </select>
+        </label>
+        <label>Currency <input name="currency" placeholder="optional, e.g. INR"></label>
+      </div>
+      <label>Other details <input name="details" placeholder="optional"></label>
+      <button type="submit">Run</button>
+    </form>
+
+    <section id="pause" hidden>
+      <h2 id="pause-title"></h2>
+      <form id="pause-form"></form>
+    </section>
+
+    <p id="status" class="muted" hidden></p>
+    <p id="error" hidden></p>
+
+    <article id="brief" hidden></article>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from src import prompts
 from src.analysis import build_facts, compute_stats, title_matches
-from src.llm import LLM_ERRORS, chat, structured
+from src.llm import LLM_ERRORS, structured, with_tools
 from src.report import to_markdown
 from src.schemas import (
     QA, BatchExtraction, Brief, BriefDraft, Broadening, HiringRequest, Insight, Intake,
@@ -79,13 +79,16 @@ def plan_search(state: ScoutState) -> dict:
 
 def review_plan(state: ScoutState) -> dict:
     """Pause so the user can approve the plan or override some of its fields."""
-    plan = state["plan"]
-    edits = interrupt({"kind": "plan", "plan": plan.model_dump()}) or {}
-    edits = {k: v for k, v in edits.items() if k in SearchPlan.model_fields and v not in (None, "", [])}
+    current = state["plan"].model_dump()
+    # Resumed with {"edits": {...}}; a bare {} would be read by LangGraph as an
+    # empty interrupt-id map and not resume the run at all.
+    edits = (interrupt({"kind": "plan", "plan": current}) or {}).get("edits") or {}
+    # An empty `where` is a real edit (search the whole country), so only None and [] are dropped.
+    edits = {k: v for k, v in edits.items() if k in current and v is not None and v != [] and v != current[k]}
     if not edits:
         return {}
     try:
-        edited = SearchPlan(**{**plan.model_dump(), **edits})
+        edited = SearchPlan(**{**current, **edits})
     except ValidationError as e:
         log.warning("plan edit rejected: %s", e)
         return {"assumptions": [f"Plan edit {edits} was invalid and ignored."]}
@@ -102,7 +105,7 @@ def _tool_summary(result: dict) -> str:
 def fetch(state: ScoutState) -> dict:
     """Let the model call search_jobs for the plan, then dedupe and keep postings whose title fits."""
     plan = state["plan"]
-    model = chat().bind_tools([search_jobs])
+    model = with_tools([search_jobs])
     messages = [SystemMessage(prompts.FETCH), HumanMessage(f"Search plan: {plan.model_dump_json()}")]
     attempt = state.get("fetch_attempts", 0) + 1
     found, errors, calls, rows = [], [], 0, []

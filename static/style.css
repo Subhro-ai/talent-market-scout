@@ -1,0 +1,82 @@
+:root {
+  --bg: #f7f7f5;
+  --surface: #fdfdfc;
+  --text: #1c1c1a;
+  --muted: #5f5f5a;
+  --border: rgba(0, 0, 0, 0.1);
+  --accent: #1f5f8b;
+  --error: #a3271f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+
+h1 { font-size: 1.75rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; margin: 32px 0 12px; }
+.muted { color: var(--muted); margin-top: 0; }
+
+form, #pause, #brief {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 20px;
+  margin-top: 24px;
+}
+
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row label { flex: 1 1 180px; }
+
+label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+input, select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+button {
+  font: inherit;
+  padding: 8px 18px;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-left: 8px; }
+
+#pause form { border: 0; padding: 0; margin: 0; background: none; }
+#error { color: var(--error); }
+
+#brief table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 0.95rem; }
+#brief th, #brief td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+#brief th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+#brief h1 { font-size: 1.4rem; }

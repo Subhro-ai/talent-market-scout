@@ -11,22 +11,19 @@ from pydantic import ValidationError
 LLM_ERRORS = (ChatGoogleGenerativeAIError, APIError, OutputParserException, ValidationError, ValueError)
 
 
-def chat(model: str | None = None) -> ChatGoogleGenerativeAI:
-    return ChatGoogleGenerativeAI(
-        model=model or os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
-        temperature=0,
-        timeout=90,
-        max_retries=2,
+def chat(fallback: bool = False) -> ChatGoogleGenerativeAI:
+    # Primary and fallback are different model families on purpose: Gemini free-tier
+    # quotas are per model, so a 429 on one usually leaves the other usable.
+    name = (
+        os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+        if fallback
+        else os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     )
+    return ChatGoogleGenerativeAI(model=name, timeout=90, max_retries=2)
 
 
-def fallback_chat() -> ChatGoogleGenerativeAI:
-    # gemini-2.5 models ignore temperature and warn if it is set.
-    return ChatGoogleGenerativeAI(
-        model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash"),
-        timeout=90,
-        max_retries=2,
-    )
+def with_tools(tools: list) -> Runnable:
+    return chat().bind_tools(tools).with_fallbacks([chat(fallback=True).bind_tools(tools)])
 
 
 def _require(result):
@@ -39,8 +36,6 @@ def _require(result):
 
 def structured(schema) -> Runnable:
     """Schema-bound model: one retry on malformed output, then the fallback model."""
-    primary = (chat().with_structured_output(schema) | RunnableLambda(_require)).with_retry(
-        stop_after_attempt=2
-    )
-    fallback = fallback_chat().with_structured_output(schema) | RunnableLambda(_require)
+    primary = (chat().with_structured_output(schema) | RunnableLambda(_require)).with_retry(stop_after_attempt=2)
+    fallback = chat(fallback=True).with_structured_output(schema) | RunnableLambda(_require)
     return primary.with_fallbacks([fallback])
