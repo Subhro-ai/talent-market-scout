@@ -111,3 +111,4 @@ class Brief(BaseModel):
     recommendations: Recommendations
     outlook: Outlook
     run_notes: RunNotes
+    market_data: dict = Field(description="The computed stats every number above comes from.")

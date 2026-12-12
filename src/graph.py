@@ -23,6 +23,7 @@ def build_graph(checkpointer=None):
     g.add_node("broaden", nodes.broaden)
     g.add_node("analyze_batch", nodes.analyze_batch)
     g.add_node("merge", nodes.merge)
+    g.add_node("write_brief", nodes.write_brief)
 
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", nodes.route_after_intake, ["clarify", "plan_search"])
@@ -31,5 +32,6 @@ def build_graph(checkpointer=None):
     g.add_conditional_edges("fetch", nodes.route_after_fetch, ["broaden", "analyze_batch", "merge"])
     g.add_edge("broaden", "fetch")
     g.add_edge("analyze_batch", "merge")
-    g.add_edge("merge", END)
+    g.add_edge("merge", "write_brief")
+    g.add_edge("write_brief", END)
     return g.compile(checkpointer=checkpointer or make_checkpointer())

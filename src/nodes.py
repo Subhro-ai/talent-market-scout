@@ -1,14 +1,20 @@
 import json
 import logging
+import re
+from datetime import datetime, timezone
 from typing import TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langgraph.types import Send, interrupt
 
 from src import prompts
-from src.analysis import compute_stats, title_matches
+from src.analysis import build_facts, compute_stats, title_matches
 from src.llm import LLM_ERRORS, chat, structured
-from src.schemas import BatchExtraction, Broadening, HiringRequest, Intake, SearchPlan
+from src.report import to_markdown
+from src.schemas import (
+    QA, BatchExtraction, Brief, BriefDraft, Broadening, HiringRequest, Insight, Intake,
+    Recommendations, RunNotes, SearchPlan,
+)
 from src.state import ScoutState
 from src.tools import dedupe_postings, search_jobs
 
@@ -191,3 +197,77 @@ def merge(state: ScoutState) -> dict:
     stats = compute_stats(state.get("postings", []), state.get("extractions", []), country, req.currency)
     log.info("merge: %d postings analysed, %d with salary", stats["postings_analysed"], stats["salary"]["disclosed"])
     return {"stats": stats}
+
+
+def _numbers(text: str) -> set[str]:
+    return {n.replace(",", "") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
+
+
+def _salary_band(stats: dict) -> str | None:
+    sal = stats["salary"]
+    if sal["disclosed"] < 3:
+        return None
+    a = sal["annual"]
+    return f"{sal['currency']} {a['p25']:,} to {a['p75']:,} per year (middle 50% of {sal['disclosed']} stated salaries)"
+
+
+def write_brief(state: ScoutState) -> dict:
+    """Have the model write the brief from computed facts, then attach numbers and run notes in code."""
+    req, stats, plan = state["request"], state["stats"], state.get("plan")
+    facts = build_facts(stats, state.get("fetch_log", []), req.role, req.location)
+    by_id = {f["id"]: f for f in facts}
+    allowed = set().union(*(_numbers(f["statement"]) for f in facts))
+    prompt = [
+        SystemMessage(prompts.BRIEF),
+        HumanMessage(f"{_request_text(state)}\n\nFacts:\n{json.dumps(facts, indent=1)}"),
+    ]
+    draft: BriefDraft = structured(BriefDraft).invoke(prompt)
+    stray = _numbers(draft.summary) - allowed
+    if stray:
+        # One corrective round: the model sometimes derives its own percentages.
+        log.warning("summary used numbers not in facts: %s", stray)
+        prompt.append(HumanMessage(f"Your summary used numbers that are not in the facts: {sorted(stray)}. Rewrite it using only fact numbers."))
+        draft = structured(BriefDraft).invoke(prompt)
+
+    insights = []
+    for d in draft.insights:
+        fact = by_id.get(d.fact_id)
+        if not fact:
+            continue
+        text = d.text if _numbers(d.text) <= _numbers(fact["statement"]) else fact["statement"]
+        insights.append(Insight(text=text, confidence=fact["confidence"], postings=fact["postings"], fact_id=fact["id"]))
+
+    known_skills = {s["skill"].lower(): s["skill"] for s in stats["skills"]}
+    lead = [known_skills[s.lower()] for s in draft.lead_skills if s.lower() in known_skills]
+    lead = lead or [s["skill"] for s in stats["skills"][:5]]
+
+    assumptions = list(state.get("assumptions", []))
+    assumptions.append(
+        f"Salaries are in {stats['salary']['currency'] or 'local currency'} as posted on Adzuna (no FX conversion); "
+        "Adzuna-estimated salaries are excluded; hourly figures are annualised at 2080 hours, monthly at 12 months."
+    )
+    if req.currency and stats["salary"]["currency"] and req.currency.upper() != stats["salary"]["currency"]:
+        assumptions.append(f"Requested currency {req.currency} differs from the posting currency; figures left unconverted.")
+    assumptions.append("Hiring outlook rests on demand-side signals only; Adzuna has no candidate supply data.")
+
+    brief = Brief(
+        role=req.role,
+        location=req.location,
+        generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        summary=draft.summary,
+        insights=insights,
+        recommendations=Recommendations(job_title=draft.job_title, salary_band=_salary_band(stats), lead_skills=lead),
+        outlook=draft.outlook,
+        run_notes=RunNotes(
+            questions=[QA(**qa) for qa in state.get("qa", [])],
+            search_titles=plan.titles if plan else [],
+            search_location=f"{plan.where or 'whole country'} ({plan.country})" if plan else req.location,
+            fetch_attempts=state.get("fetch_attempts", 0),
+            postings_fetched=len(state.get("postings", [])),
+            postings_analysed=stats["postings_analysed"],
+            errors=state.get("errors", []),
+            assumptions=assumptions,
+        ),
+        market_data=stats,
+    )
+    return {"brief": brief, "markdown": to_markdown(brief)}

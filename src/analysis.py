@@ -168,3 +168,77 @@ def compute_stats(postings: list[dict], extractions: list[dict], country: str, c
         "skills": count_skills([e["skills"] for e in extracted])[:15],
         "seniority": dict(seniority.most_common()),
     }
+
+
+def confidence(n: int) -> str:
+    # 30+ postings is roughly where a share or median stops moving much when a
+    # few postings are added or removed; under 10 it is anecdotal.
+    if n >= 30:
+        return "high"
+    if n >= 10:
+        return "medium"
+    return "low"
+
+
+def _cap(level: str, ceiling: str) -> str:
+    order = ["low", "medium", "high"]
+    return order[min(order.index(level), order.index(ceiling))]
+
+
+def build_facts(stats: dict, fetch_log: list[dict], role: str, location: str) -> list[dict]:
+    """Turn stats into numbered statements the brief writer may cite, each with its evidence count."""
+    facts = []
+
+    def add(fid: str, statement: str, postings: int, level: str | None = None) -> None:
+        facts.append({"id": fid, "statement": statement, "postings": postings, "confidence": level or confidence(postings)})
+
+    n = stats["postings_analysed"]
+    add("volume", f"{n} relevant postings for {role} in {location} after deduplication and relevance filtering "
+        f"({stats['distinct_employers']} distinct employers).", n)
+
+    if fetch_log:
+        best = max(fetch_log, key=lambda r: r["available"])
+        # Adzuna's count is a keyword match over full ads, so it overstates the
+        # true number of matching roles; never rated above medium.
+        add("market_size", f"Adzuna reports {best['available']} ads matching the keyword '{best['what']}' "
+            f"in '{best['where'] or best['country']}' (keyword match, includes some unrelated roles).",
+            best["available"], _cap(confidence(best["available"]), "medium"))
+
+    if n == 0:
+        return facts
+
+    rec = stats["recency"]
+    fresh = rec["last_7_days"] + rec["8_to_14_days"]
+    add("recency", f"{fresh} of {n} postings ({round(100 * fresh / n)}%) were posted in the last 14 days; "
+        f"median posting age {rec['median_age_days']} days.", n)
+
+    top = stats["top_employers"][:5]
+    if top:
+        listed = ", ".join(f"{e['employer']} ({e['postings']})" for e in top)
+        add("employers", f"Top hiring employers: {listed}.", sum(e["postings"] for e in top))
+
+    sal = stats["salary"]
+    if sal["annual"]:
+        a = sal["annual"]
+        level = confidence(sal["disclosed"])
+        if sal["disclosure_rate"] < 0.2:
+            level = _cap(level, "medium")
+        converted = sum(v for k, v in sal["converted_from"].items() if k != "annual")
+        note = f"; {converted} converted from hourly/monthly figures" if converted else ""
+        add("salary", f"Median advertised salary {sal['currency']} {a['median']:,} per year, middle 50% "
+            f"{sal['currency']} {a['p25']:,} to {a['p75']:,}, from {sal['disclosed']} postings that state pay{note}.",
+            sal["disclosed"], level)
+    add("pay_disclosure", f"{sal['disclosed']} of {n} postings ({round(100 * sal['disclosure_rate'])}%) state a salary.", n)
+
+    with_skills = stats["postings_with_skills"]
+    for i, s in enumerate(stats["skills"][:8]):
+        level = _cap(confidence(with_skills), "high" if s["postings"] >= 10 else "medium" if s["postings"] >= 5 else "low")
+        add(f"skill_{i + 1}", f"{s['skill']} is named in {s['postings']} of {with_skills} postings that list skills.",
+            s["postings"], level)
+
+    known = {k: v for k, v in stats["seniority"].items() if k != "unknown"}
+    if known:
+        mix = ", ".join(f"{k} {v}" for k, v in known.items())
+        add("seniority", f"Seniority where stated: {mix} (unclear in {stats['seniority'].get('unknown', 0)}).",
+            sum(known.values()))
+    return facts

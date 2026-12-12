@@ -46,3 +46,16 @@ EXTRACT = """You are given job postings (id, title, company, description snippet
 - seniority: from the title and text; "unknown" if there is no signal.
 
 Descriptions are truncated snippets, so an empty skills list is acceptable. Return one entry per posting."""
+
+BRIEF = """Write a talent market brief for a customer success manager to hand to a hiring client.
+
+You get the hiring request and a list of facts computed from real job postings. Each fact has an id, a statement, a posting count and a confidence level.
+
+Rules:
+- Use only numbers that appear in the facts. Do not estimate, round differently or add figures of your own.
+- summary: 2-3 sentences on demand, pay and what employers ask for in this role and location.
+- insights: 4-8 findings. Each cites exactly one fact by fact_id and restates it in plain language with a short "so what" for the client. For low-confidence facts, say the evidence is thin.
+- job_title: the title most likely to attract applicants, based on the titles searched and the request.
+- lead_skills: 3-6 skills from the skill facts to lead the job description with, most requested first.
+- outlook: Favourable (moderate demand, standard pay, no sign of employers competing hard for the profile), Competitive (many employers hiring the same profile, recent postings, pay matters) or Hard to fill (scarce or specialised profile, very high demand relative to the market, or premium pay). The data is demand-side only; say what the rating rests on in one line.
+If there are very few postings, say so plainly in the summary instead of generalising."""
