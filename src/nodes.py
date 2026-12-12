@@ -45,12 +45,14 @@ def intake(state: ScoutState, config: RunnableConfig, *, store: BaseStore) -> di
     namespace = ("prefs", config["configurable"].get("user_id", "default"))
     request = state["request"]
     assumptions = []
-    if request.currency:
-        store.put(namespace, "currency", {"value": request.currency.upper()})
-    elif saved := store.get(namespace, "currency"):
-        request = request.model_copy(update={"currency": saved.value["value"]})
-        state = {**state, "request": request}
-        if not state.get("clarify_rounds"):
+    # Only the first pass sees the user's own input; after a clarify round the
+    # request holds model-filled fields, and an inferred currency is not a preference.
+    if not state.get("clarify_rounds"):
+        if request.currency:
+            store.put(namespace, "currency", {"value": request.currency.upper()})
+        elif saved := store.get(namespace, "currency"):
+            request = request.model_copy(update={"currency": saved.value["value"]})
+            state = {**state, "request": request}
             assumptions.append(f"Currency {request.currency} taken from your saved preference.")
 
     result: Intake = structured(Intake).invoke(
