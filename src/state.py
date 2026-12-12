@@ -14,7 +14,9 @@ class ScoutState(TypedDict, total=False):
     # Deduplicated Adzuna postings, reduced to the fields the analysis uses.
     postings: list[dict]
     fetch_attempts: int
-    fetch_errors: Annotated[list[str], operator.add]
+    # One row per search_jobs call: query, returned and Adzuna's total match count.
+    fetch_log: Annotated[list[dict], operator.add]
+    errors: Annotated[list[str], operator.add]
     # One entry per posting from analyze_batch; parallel Send branches append here.
     extractions: Annotated[list[dict], operator.add]
     stats: dict

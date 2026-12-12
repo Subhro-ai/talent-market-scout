@@ -37,3 +37,12 @@ Options, in order of preference:
 3. raise max_days_old, up to 90.
 
 Make one or two changes, not all of them at once, unless the previous search found almost nothing. Describe the change in one sentence."""
+
+EXTRACT = """You are given job postings (id, title, company, description snippet) found for a hiring request. For every posting return:
+
+- id: copied exactly.
+- relevant: false if the posting is clearly a different job from the requested role (a different profession or job family). Seniority differences alone do not make a posting irrelevant.
+- skills: concrete skills, tools, technologies, certifications and methods named in the posting, written as they appear (e.g. "SQL", "Power BI", "AutoCAD", "stakeholder management"). Do not add skills that are not mentioned. Leave out generic traits like "team player" or "hard working".
+- seniority: from the title and text; "unknown" if there is no signal.
+
+Descriptions are truncated snippets, so an empty skills list is acceptable. Return one entry per posting."""

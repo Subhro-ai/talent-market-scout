@@ -1,12 +1,19 @@
 import os
 
+from google.genai.errors import APIError
+from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
+from pydantic import ValidationError
+
+# What a model call can raise once retries and the fallback are exhausted.
+LLM_ERRORS = (ChatGoogleGenerativeAIError, APIError, OutputParserException, ValidationError, ValueError)
 
 
 def chat(model: str | None = None) -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(
-        model=model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        model=model or os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
         temperature=0,
         timeout=90,
         max_retries=2,
@@ -26,6 +33,6 @@ def structured(schema) -> Runnable:
     primary = (chat().with_structured_output(schema) | RunnableLambda(_require)).with_retry(
         stop_after_attempt=2
     )
-    fallback_name = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash-lite")
+    fallback_name = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash")
     fallback = chat(fallback_name).with_structured_output(schema) | RunnableLambda(_require)
     return primary.with_fallbacks([fallback])

@@ -1,13 +1,14 @@
 import json
 import logging
+from typing import TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
-from langgraph.types import interrupt
+from langgraph.types import Send, interrupt
 
 from src import prompts
-from src.analysis import title_matches
-from src.llm import chat, structured
-from src.schemas import Broadening, Intake, SearchPlan
+from src.analysis import compute_stats, title_matches
+from src.llm import LLM_ERRORS, chat, structured
+from src.schemas import BatchExtraction, Broadening, HiringRequest, Intake, SearchPlan
 from src.state import ScoutState
 from src.tools import dedupe_postings, search_jobs
 
@@ -17,6 +18,7 @@ MAX_CLARIFY_ROUNDS = 2
 MIN_POSTINGS = 30
 MAX_FETCHES = 3
 MAX_TOOL_CALLS = 8
+BATCH_SIZE = 50
 
 
 def _request_text(state: ScoutState) -> str:
@@ -80,7 +82,18 @@ def fetch(state: ScoutState) -> dict:
     plan = state["plan"]
     model = chat().bind_tools([search_jobs])
     messages = [SystemMessage(prompts.FETCH), HumanMessage(f"Search plan: {plan.model_dump_json()}")]
-    found, errors, calls = [], [], 0
+    attempt = state.get("fetch_attempts", 0) + 1
+    found, errors, calls, rows = [], [], 0, []
+
+    def record(args: dict, result: dict) -> None:
+        if result.get("error"):
+            errors.append(f"{args.get('what')}: {result['error']}")
+        found.extend(result["postings"])
+        rows.append({
+            "attempt": attempt, "what": args.get("what"), "where": args.get("where", ""),
+            "country": args.get("country"), "returned": len(result["postings"]),
+            "available": result.get("total_available", 0),
+        })
 
     for _ in range(3):
         ai = model.invoke(messages)
@@ -94,33 +107,34 @@ def fetch(state: ScoutState) -> dict:
                 calls += 1
                 result = search_jobs.invoke(call["args"])
                 log.info("search_jobs %s", json.dumps(call["args"]))
-                if result.get("error"):
-                    errors.append(f"{call['args'].get('what')}: {result['error']}")
-                found.extend(result["postings"])
+                record(call["args"], result)
             messages.append(ToolMessage(_tool_summary(result), tool_call_id=call["id"]))
 
     if calls == 0:
         log.warning("model made no tool calls; running the plan titles directly")
         for title in plan.titles:
-            result = search_jobs.invoke(
-                {"what": title, "country": plan.country, "where": plan.where, "max_days_old": plan.max_days_old}
-            )
-            if result.get("error"):
-                errors.append(f"{title}: {result['error']}")
-            found.extend(result["postings"])
+            args = {"what": title, "country": plan.country, "where": plan.where, "max_days_old": plan.max_days_old}
+            record(args, search_jobs.invoke(args))
 
     pool = dedupe_postings(state.get("postings", []) + found)
     titles = list(plan.titles) + [state["request"].role]
     relevant = [p for p in pool if title_matches(p["title"], titles)]
-    attempt = state.get("fetch_attempts", 0) + 1
     log.info("fetch %d: %d raw, %d after dedupe, %d with matching titles", attempt, len(found), len(pool), len(relevant))
-    return {"postings": relevant, "fetch_attempts": attempt, "fetch_errors": errors}
+    return {"postings": relevant, "fetch_attempts": attempt, "errors": errors, "fetch_log": rows}
 
 
-def route_after_fetch(state: ScoutState) -> str:
-    if len(state.get("postings", [])) >= MIN_POSTINGS or state["fetch_attempts"] >= MAX_FETCHES:
-        return "analyze"
-    return "broaden"
+def route_after_fetch(state: ScoutState) -> str | list[Send]:
+    postings = state.get("postings", [])
+    if len(postings) < MIN_POSTINGS and state["fetch_attempts"] < MAX_FETCHES:
+        return "broaden"
+    if not postings:
+        return "merge"
+    # Fixed-size batches keep each extraction call's output well inside the
+    # model's limits, and Send runs them in parallel.
+    return [
+        Send("analyze_batch", {"batch": postings[i : i + BATCH_SIZE], "request": state["request"]})
+        for i in range(0, len(postings), BATCH_SIZE)
+    ]
 
 
 def broaden(state: ScoutState) -> dict:
@@ -139,3 +153,41 @@ def broaden(state: ScoutState) -> dict:
         "plan": result.plan,
         "assumptions": [f"Only {found} relevant postings on attempt {state['fetch_attempts']}; {result.change}"],
     }
+
+
+class BatchInput(TypedDict):
+    batch: list[dict]
+    request: HiringRequest
+
+
+def analyze_batch(inp: BatchInput) -> dict:
+    """Extract skills, seniority and relevance for one batch of postings."""
+    batch = inp["batch"]
+    listing = "\n\n".join(
+        f"id: {p['id']}\ntitle: {p['title']}\ncompany: {p['company']}\ndescription: {p['description'][:700]}"
+        for p in batch
+    )
+    req = inp["request"]
+    try:
+        result: BatchExtraction = structured(BatchExtraction).invoke(
+            [
+                SystemMessage(prompts.EXTRACT),
+                HumanMessage(f"Requested role: {req.role} ({req.seniority or 'any seniority'}), {req.location}\n\n{listing}"),
+            ]
+        )
+    except LLM_ERRORS as e:
+        log.error("batch of %d failed: %s", len(batch), e)
+        return {"errors": [f"skill extraction failed for a batch of {len(batch)} postings: {type(e).__name__}"]}
+    ids = {p["id"] for p in batch}
+    rows = [r.model_dump() for r in result.postings if r.id in ids]
+    log.info("batch: %d/%d postings extracted", len(rows), len(batch))
+    return {"extractions": rows}
+
+
+def merge(state: ScoutState) -> dict:
+    req = state["request"]
+    plan = state.get("plan")
+    country = (plan.country if plan else req.country or "").lower()
+    stats = compute_stats(state.get("postings", []), state.get("extractions", []), country, req.currency)
+    log.info("merge: %d postings analysed, %d with salary", stats["postings_analysed"], stats["salary"]["disclosed"])
+    return {"stats": stats}
