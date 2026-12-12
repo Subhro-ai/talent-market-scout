@@ -6,6 +6,7 @@ from typing import TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langgraph.types import Send, interrupt
+from pydantic import ValidationError
 
 from src import prompts
 from src.analysis import build_facts, compute_stats, title_matches
@@ -60,7 +61,7 @@ def clarify(state: ScoutState) -> dict:
     # interrupt() raises on the first pass; on resume the node runs again from
     # the top and interrupt() returns the value passed in Command(resume=...).
     questions = state["questions"]
-    answers = interrupt({"questions": questions})
+    answers = interrupt({"kind": "questions", "questions": questions})
     if isinstance(answers, str):
         answers = [answers]
     answers = list(answers) + [""] * (len(questions) - len(answers))
@@ -74,6 +75,21 @@ def plan_search(state: ScoutState) -> dict:
     )
     log.info("plan: %s", plan.model_dump())
     return {"plan": plan}
+
+
+def review_plan(state: ScoutState) -> dict:
+    """Pause so the user can approve the plan or override some of its fields."""
+    plan = state["plan"]
+    edits = interrupt({"kind": "plan", "plan": plan.model_dump()}) or {}
+    edits = {k: v for k, v in edits.items() if k in SearchPlan.model_fields and v not in (None, "", [])}
+    if not edits:
+        return {}
+    try:
+        edited = SearchPlan(**{**plan.model_dump(), **edits})
+    except ValidationError as e:
+        log.warning("plan edit rejected: %s", e)
+        return {"assumptions": [f"Plan edit {edits} was invalid and ignored."]}
+    return {"plan": edited, "assumptions": [f"Search plan edited by the user: {edits}."]}
 
 
 def _tool_summary(result: dict) -> str:

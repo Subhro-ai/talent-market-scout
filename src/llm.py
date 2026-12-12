@@ -20,6 +20,15 @@ def chat(model: str | None = None) -> ChatGoogleGenerativeAI:
     )
 
 
+def fallback_chat() -> ChatGoogleGenerativeAI:
+    # gemini-2.5 models ignore temperature and warn if it is set.
+    return ChatGoogleGenerativeAI(
+        model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash"),
+        timeout=90,
+        max_retries=2,
+    )
+
+
 def _require(result):
     # with_structured_output can return None when the model answers in prose
     # instead of the schema; raising lets with_retry and the fallback kick in.
@@ -33,6 +42,5 @@ def structured(schema) -> Runnable:
     primary = (chat().with_structured_output(schema) | RunnableLambda(_require)).with_retry(
         stop_after_attempt=2
     )
-    fallback_name = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash")
-    fallback = chat(fallback_name).with_structured_output(schema) | RunnableLambda(_require)
+    fallback = fallback_chat().with_structured_output(schema) | RunnableLambda(_require)
     return primary.with_fallbacks([fallback])

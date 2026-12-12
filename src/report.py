@@ -11,7 +11,7 @@ def to_markdown(brief: Brief) -> str:
     rn, rec, data = brief.run_notes, brief.recommendations, brief.market_data
     blocks = [
         f"# Talent market brief: {brief.role}, {brief.location}",
-        f"Generated {brief.generated_at} from {rn.postings_analysed} Adzuna postings.",
+        f"Generated {brief.generated_at} from {rn.postings_analysed} Adzuna postings (searched: {rn.search_location}).",
         "## Summary",
         brief.summary,
         "## Hiring outlook",
