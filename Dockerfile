@@ -9,5 +9,6 @@ RUN pip install --no-cache-dir --user -r requirements.txt
 
 COPY --chown=user . .
 
-EXPOSE 7860
-CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "7860"]
+ENV PORT=8000
+EXPOSE 8000
+CMD python -m uvicorn app:app --host 0.0.0.0 --port $PORT

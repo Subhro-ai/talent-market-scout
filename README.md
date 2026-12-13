@@ -55,7 +55,7 @@ Then open http://localhost:8000. The page shows the clarifying questions and the
 
 ## Deployment
 
-The web UI runs as a Docker Space on Hugging Face (free CPU tier). The `Dockerfile` serves `app.py` on port 7860. The API keys and `ACCESS_CODE` are set as Space secrets, so the hosted demo only starts runs for people who have the code. It keeps paused runs in memory, so it runs as a single process, and a restart drops any run that was waiting for an answer.
+The web UI is set up for Render's free tier. `render.yaml` describes one Docker web service built from the `Dockerfile`. In Render, choose New, then Blueprint, and point it at this repository. It asks for `GOOGLE_API_KEY`, `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`, and generates an `ACCESS_CODE`, so the hosted demo only starts runs for people who have the code. Paused runs live in memory, so the service runs as a single process. A free service sleeps after 15 minutes without traffic, takes about a minute to wake, and drops any run that was waiting for an answer.
 
 ## Tests
 
@@ -147,6 +147,7 @@ scout.py            interactive terminal app
 cli.py              one-shot terminal runner
 app.py              FastAPI app for the web UI
 Dockerfile          image for the hosted web UI
+render.yaml         Render service definition
 static/             page, script and styles
 src/graph.py        graph wiring, checkpointer and store
 src/nodes.py        node functions and routing
