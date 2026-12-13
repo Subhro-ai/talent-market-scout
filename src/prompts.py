@@ -32,7 +32,7 @@ After you see the results you may make a few more calls if the target is far fro
 BROADEN = """A job search returned too few relevant postings. Widen the plan so the next search finds more, while still describing the same job.
 
 Options, in order of preference:
-1. add more general or alternative titles employers use for the same work;
+1. add more general or alternative titles employers use for the same work (never an adjacent role: for "Data Analyst", not "Business Analyst" or "Data Scientist");
 2. widen the location from a city to its region or the whole country (empty where);
 3. raise max_days_old, up to 90.
 
