@@ -2,6 +2,8 @@
 
 A LangGraph agent that turns a hiring request ("Data Analyst, Bangalore") into a short market brief built from live Adzuna postings. It covers how many relevant jobs are open, what they pay, which skills employers ask for and how hard the role is likely to be to fill. The agent asks the user to clarify vague requests, lets them approve or edit the search plan, widens the search when results are thin, and writes the brief as JSON and Markdown.
 
+Live demo: https://talent-market-scout-617z.onrender.com (needs an access code; the free instance sleeps when idle, so the first load can take about a minute).
+
 Two real runs are in `samples/` (a clear request and an ambiguous one), each with the brief, the questions asked, and the postings behind every number.
 
 ## Setup
