@@ -23,6 +23,7 @@ Fill in `.env`:
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | https://developer.adzuna.com/signup (free) |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` | optional, default `gemini-2.5-flash` and `gemini-3.5-flash-lite` |
 | `GEMINI_RPM` | optional, model requests per minute for the whole process, default 10 (free tier allows about 15 per model) |
+| `ACCESS_CODE` | optional; when set, the web UI asks for this code before starting a run |
 
 ## Running it
 
@@ -51,6 +52,12 @@ uvicorn app:app --port 8000
 ```
 
 Then open http://localhost:8000. The page shows the clarifying questions and the search plan as forms, and renders the brief when the run finishes. A run takes one to two minutes.
+
+## Deployment
+
+The web UI runs as a Docker Space on Hugging Face (free CPU tier). The `Dockerfile` serves `app.py` on port 7860. The API keys and `ACCESS_CODE` are set as Space secrets, so the hosted demo only starts runs for people who have the code. It keeps paused runs in memory, so it runs as a single process, and a restart drops any run that was waiting for an answer.
+
+## Tests
 
 Tests for the deterministic parts (salary normalization, skill merging, dedupe, stats):
 
@@ -139,6 +146,7 @@ The model chooses the hiring outlook (Favourable, Competitive, Hard to fill) fro
 scout.py            interactive terminal app
 cli.py              one-shot terminal runner
 app.py              FastAPI app for the web UI
+Dockerfile          image for the hosted web UI
 static/             page, script and styles
 src/graph.py        graph wiring, checkpointer and store
 src/nodes.py        node functions and routing

@@ -1,10 +1,12 @@
 import html
 import logging
+import os
+import secrets
 import uuid
 
 import markdown
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.types import Command
@@ -23,6 +25,14 @@ app = FastAPI(title="Talent Market Scout")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 # One compiled graph and in-memory checkpointer for the process; each run is a thread_id.
 graph = build_graph()
+
+
+ACCESS_CODE = os.getenv("ACCESS_CODE", "")
+
+
+def check_code(x_access_code: str = Header("")) -> None:
+    if ACCESS_CODE and not secrets.compare_digest(x_access_code.encode(), ACCESS_CODE.encode()):
+        raise HTTPException(401, "wrong or missing access code")
 
 
 class Resume(BaseModel):
@@ -51,12 +61,17 @@ def index():
     return FileResponse("static/index.html")
 
 
-@app.post("/api/runs")
+@app.get("/api/config")
+def config() -> dict:
+    return {"access_code_required": bool(ACCESS_CODE)}
+
+
+@app.post("/api/runs", dependencies=[Depends(check_code)])
 def start(request: HiringRequest) -> dict:
     return _step(str(uuid.uuid4()), {"request": request})
 
 
-@app.post("/api/runs/{thread_id}/resume")
+@app.post("/api/runs/{thread_id}/resume", dependencies=[Depends(check_code)])
 def resume(thread_id: str, body: Resume) -> dict:
     if not graph.get_state({"configurable": {"thread_id": thread_id}}).next:
         raise HTTPException(404, "no paused run with that id")

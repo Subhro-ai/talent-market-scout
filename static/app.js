@@ -5,6 +5,8 @@ const pauseForm = document.getElementById("pause-form");
 const statusLine = document.getElementById("status");
 const errorLine = document.getElementById("error");
 const brief = document.getElementById("brief");
+const codeField = document.getElementById("code-field");
+const codeInput = document.getElementById("access-code");
 
 let threadId = null;
 
@@ -22,7 +24,7 @@ async function call(url, body) {
   try {
     const resp = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Access-Code": codeInput.value.trim() },
       body: JSON.stringify(body),
     });
     const data = await resp.json();
@@ -105,6 +107,14 @@ requestForm.addEventListener("submit", (e) => {
   show(brief, false);
   show(pause, false);
   const body = {};
-  new FormData(requestForm).forEach((v, k) => { if (v.trim()) body[k] = v.trim(); });
+  new FormData(requestForm).forEach((v, k) => { if (k !== "access_code" && v.trim()) body[k] = v.trim(); });
+  localStorage.setItem("accessCode", codeInput.value.trim());
   call("/api/runs", body);
+});
+
+fetch("/api/config").then((r) => r.json()).then((cfg) => {
+  if (!cfg.access_code_required) return;
+  codeInput.required = true;
+  codeInput.value = localStorage.getItem("accessCode") || "";
+  show(codeField, true);
 });
