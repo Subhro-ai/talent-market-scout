@@ -8,3 +8,4 @@ python-dotenv>=1.0
 fastapi>=0.115
 uvicorn>=0.30
 markdown>=3.6
+rich>=13.7

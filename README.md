@@ -26,7 +26,15 @@ Fill in `.env`:
 
 ## Running it
 
-CLI, which pauses in the terminal for questions and plan approval:
+Interactive terminal app:
+
+```
+python scout.py
+```
+
+It opens with a short animation, then gives you a prompt. Type a role and a location (`Data Analyst, Bangalore` or `nurse in Leeds`). Each step of the graph is printed as it finishes, the questions and the search plan are asked inline, and the brief is rendered at the end. Commands such as `/currency INR`, `/auto`, `/save DIR`, `/json` and `/quit` are listed under `/help`. Use `--no-intro` to skip the animation and `--auto` to approve plans without asking. Detailed logs go to `scout.log`.
+
+One-shot CLI, for scripts and for regenerating the samples. It pauses in the terminal for questions and plan approval:
 
 ```
 python cli.py "Data Analyst" "Bangalore"
@@ -128,7 +136,8 @@ The model chooses the hiring outlook (Favourable, Competitive, Hard to fill) fro
 ## Layout
 
 ```
-cli.py              terminal runner
+scout.py            interactive terminal app
+cli.py              one-shot terminal runner
 app.py              FastAPI app for the web UI
 static/             page, script and styles
 src/graph.py        graph wiring, checkpointer and store
