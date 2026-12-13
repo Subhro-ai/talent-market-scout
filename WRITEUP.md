@@ -2,7 +2,7 @@
 
 ## Architecture
 
-The agent is one LangGraph `StateGraph` with nine nodes. Every routing decision is a conditional edge, not a loop inside a node. There are three routers.
+The agent is one LangGraph `StateGraph` with nine nodes. Every routing decision is a conditional edge, not a loop inside a node. There are two routers and one loop back.
 
 - After `intake`: go to `clarify` if there are open questions, else to `plan_search`.
 - After `fetch`: go to `broaden` if fewer than 30 matching postings were found and attempts remain. Otherwise fan out to `analyze_batch` with `Send`, one branch per 50 postings, or go straight to `merge` if nothing was found.
@@ -24,16 +24,16 @@ A `SqliteStore` remembers the user's currency across runs, keyed by a user id in
 ## Failure modes (honest)
 
 - **Thin skill evidence.** Adzuna's API returns about 500 characters of each description. In the Bangalore sample only 10 of 61 postings named a skill. The skill table is real but small, and the confidence tags say so. Full descriptions would need scraping the source sites, which I did not do.
-- **Planner drift.** In one test the planner added "Business Analyst" to a Data Analyst search, which pulled in ServiceNow and SAP. In another it replaced Dhaka (not covered by Adzuna) with London without saying so. I tightened the prompt for the first and added a code guard for the second. Both show that LLM plans need checking, which is why the plan approval pause exists.
+- **Planner drift.** In one test the planner added "Business Analyst" to a Data Analyst search, which pulled in ServiceNow and SAP. In another it replaced Dhaka (not covered by Adzuna) with London without saying so. I tightened the prompt for the first and added a code guard for the second. The broaden step later made the same Business Analyst jump, and the market-size insight quoted that broadened count, so both now stick to the role as requested. LLM plans need checking, which is why the plan approval pause exists.
 - **Title filter.** Requiring every word of a variant in the title is crude. It misses relevant ads with odd titles and keeps "Software Engineering Manager" for a Software Engineer search. The LLM relevance pass catches some of it.
 - **Salary period guesses.** Annualising by per-currency cut-offs will misread outliers, and there is no FX conversion.
 - **Outlook is demand-only.** Without supply data the rating is a judgement from volume, recency and employer spread, and the model can be inconsistent between runs on the same data.
-- **Quota fragility.** On Gemini's free tier, the Austin sample lost one extraction batch to a 503 from both models. The run completed and the brief lists the error, but those 50 postings contributed no skills.
+- **Quota fragility.** On Gemini's free tier, the Austin sample lost one extraction batch to a 503 from both models. The run completed and the brief lists the error, but those 50 postings contributed no skills. Parallel batches also tripped the free tier's 15 requests a minute, so a shared rate limiter now paces every model call, which makes large searches slower.
 
 ## What's next
 
 1. Run the brief writer and extraction against a small set of hand-checked postings, and measure skill-extraction recall and relevance precision instead of eyeballing them.
 2. Use posting descriptions from a source that returns full text (or the employer's page where terms allow) to fix the skill-evidence gap.
 3. Learn the skill alias table from the data, by embedding and clustering variants, instead of hand-writing it.
-4. Use a persistent checkpointer (SQLite or Postgres) so paused web runs survive restarts, and stream node progress to the UI.
+4. Use a persistent checkpointer (SQLite or Postgres) so paused runs survive restarts. The hosted demo keeps them in memory, so a restart of the free Render instance drops a run that was waiting for an answer. Stream node progress to the web UI, as the terminal app already does.
 5. Add supply-side signals (e.g. candidate profile counts from a talent source) so the outlook rests on more than demand.
